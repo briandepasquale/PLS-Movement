@@ -68,7 +68,7 @@ a clean circle, but the Y axes (red/orange arrows) are rotated 55° relative to 
 **PLSRegression** finds weight vectors in PC space that maximise covariance with the
 behavioral signal Y:
 
-$$\mathbf{w}_d = \arg\max_{\|\mathbf{w}\|=1} \operatorname{Cov}(X_{PC}\,\mathbf{w},\, Y)$$
+$$\mathbf{w}_d = \arg\max_{\|\mathbf{w}\|=1} \text{Cov}(X_{PC}\,\mathbf{w},\, Y)$$
 
 By optimising for co-variance with Y (rather than variance of X), PLS solves both problems
 simultaneously:
