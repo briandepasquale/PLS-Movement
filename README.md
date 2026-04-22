@@ -48,7 +48,7 @@ The behavioral signal lands in lower-ranked PCs.
 that carry the behavioral signal, neither PC directly predicts behavior. The behavioral
 readout is a **55° rotation** of those two PC axes:
 
-$$Y_0 = \sin(\varphi - 55°), \qquad Y_1 = \cos(\varphi - 55°)$$
+$$Y_0 = \sin(\varphi - 55^\circ), \qquad Y_1 = \cos(\varphi - 55^\circ)$$
 
 The neural data encodes sin φ and cos φ through the PC axes, but behavior is measured
 in a rotated frame. A single PC can predict at most cos²(55°) ≈ 0.33 of behavioral
