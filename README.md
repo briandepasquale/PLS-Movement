@@ -201,3 +201,129 @@ python tvjpca_demo.py
 ```
 
 Dependencies: `numpy`, `matplotlib`, `scikit-learn`.
+
+---
+
+# Section 9 — Model comparison: fixed plane vs rotating plane
+
+Section 8 assumed a fixed rotation plane with time-varying rate (Model 1).
+What if the plane itself drifts while the rate stays constant (Model 2)?
+These are two distinct generative hypotheses and they need to be
+distinguished empirically, not assumed.
+
+## Two models
+
+| | Rotation plane | Angular rate |
+|---|---|---|
+| **Model 1** | fixed $U_0$ | $\omega(t) \sim \mathcal{GP}$ |
+| **Model 2** | $U(t)$ drifts on Stiefel manifold | constant $\omega_0$ |
+
+A third option — both varying — has serious identifiability problems without
+a strong separation of timescales, so it's not attempted here.
+
+## Inference
+
+- **Model 1** (as in Section 8): global SVD for $U_0$, phase demodulation +
+  GP on $\log\omega$.
+- **Model 2**: windowed SVD to track $U(t_k)$, Procrustes alignment across
+  windows to resolve in-plane frame ambiguity, Gaussian smoothing of the
+  basis sequence, then in-plane phase regressed linearly against time to
+  recover $\omega_0$.
+
+## Results on synthetic data
+
+Two datasets, one per generative model, both fit with both inference methods:
+
+| Dataset | Truth | Winner | $\Delta$BIC | Residual $\sigma$ (M1 / M2) |
+|---|---|---|---:|---|
+| M1-data | Model 1 | **Model 1** | 6,008 | 0.58 / 0.58 |
+| M2-data | Model 2 | **Model 2** | 44,510 | 0.60 / 0.44 |
+
+On M1-data, both models fit the variance almost equally well — Model 2 just
+pays a steep parameter penalty for tracking a plane that isn't moving. On
+M2-data, Model 1 cannot capture the plane drift at all and its residuals
+inflate; Model 2 recovers the true constant rate to within 0.01 rad/s.
+
+The principal-angles diagnostic (row 3 of the figure) is the visual
+discriminator: under Model 1, windowed planes cluster tightly around the
+global plane; under Model 2, they fan out at the endpoints where drift is
+largest, tracing the characteristic "bowl" shape of temporal drift from the
+midpoint-based global estimate.
+
+**Caveat on BIC**: the parameter counts are effective-df approximations (for
+the GP and for the smoothed plane sequence), so the absolute ΔBIC magnitudes
+shouldn't be over-interpreted. The direction and sign of the comparison are
+robust across seeds and smoothing choices.
+
+![Section 9 figure](figs/fig6_model_comparison.png)
+
+Run: `python model_comparison.py`
+
+## Takeaway for real data
+
+Run the principal-angles test (Section 8) first. If angles stay below ~5°
+across all windows, Model 1 is correct — don't add plane drift complexity.
+If angles grow systematically with time (not just in low-$\omega$ windows),
+Model 2 is the appropriate relaxation. Only consider a joint model if the
+data demand it and you can justify a strong timescale separation between
+plane drift and rate variation.
+
+---
+
+---
+
+# Section 10 — Why bother? Static jPCA on both datasets
+
+Before claiming Sections 8–9 are necessary, check the null: what happens if
+you just fit classical static jPCA (constant skew-symmetric $M$, fixed plane)
+to data from either generative model? Static jPCA *should* be misspecified
+for both M1-data and M2-data. The question is whether the misspecification
+is diagnostic or silent.
+
+## Results
+
+| Dataset | True mechanism | Static $\hat\omega$ | Truth | Residual $\sigma$ |
+|---|---|---:|---:|---:|
+| M1-data | FM rate, fixed plane | 6.11 rad/s | 6.28 (mean) | 0.76 |
+| M2-data | constant rate, drifting plane | 9.20 rad/s | 9.42 | 0.72 |
+
+Both fits yield:
+
+1. **A plausible-looking constant $\hat\omega$** that matches the time-average
+   of the true rate. Static jPCA cannot tell you whether the rate was
+   actually constant or just averaged to this value.
+2. **Inflated residual** (~2.4–2.5× the noise floor) for both datasets,
+   with nearly identical total residual $\sigma$ despite completely
+   different generative pathologies.
+3. **A circular trajectory in the plane** that looks clean by eye.
+
+The residual trace oscillates at roughly twice the rotation frequency — this
+is an artifact of reconstructing via pure integration from $t=0$, so phase
+error accumulates and beats against the signal. A more sophisticated static
+fit (e.g., phase-anchored reconstruction) would yield smaller absolute
+residuals but the same mean-level mismatch and the same inability to
+distinguish M1 from M2.
+
+## What static jPCA cannot see
+
+![Section 10 figure](figs/fig7_static_mismatch.png)
+
+The bottom row is the payoff: static jPCA projects qualitatively different
+mechanisms to identical-looking summary statistics.
+
+- On M1-data (bottom-left), the true rate sweeps from ~1 to ~11 rad/s; the
+  static fit bisects this with a single scalar. The FM structure is
+  annihilated.
+- On M2-data (bottom-right), the principal angle between the static plane
+  and the true plane traces a "V" — 15° off at the endpoints, near 0° in the
+  middle. The static fit is reading the midpoint plane because that
+  minimizes squared error, but it misses the drift entirely.
+
+**Takeaway**: if you only run static jPCA, a dataset where the rate is
+modulated over a 10× range looks the same as a dataset where the plane is
+gradually rotating. The time-varying frameworks in Sections 8–9 are what
+separate the two.
+
+Run: `python static_jpca_mismatch.py`
+
+Dependencies: `numpy`, `scipy`, `matplotlib`, `scikit-learn`.
