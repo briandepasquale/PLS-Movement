@@ -142,3 +142,62 @@ jupyter notebook PLS.ipynb
 ```
 
 Dependencies: `numpy`, `matplotlib`, `scikit-learn`, `scipy`, `jupyter`.
+# Section 8 — Time-varying rotation with GP-regularized frequency
+
+An extension to the PLS-Movement demo: what if the behavioral oscillation is
+frequency-modulated? The rotation plane found by PLS may still be fixed, but
+the angular velocity varies smoothly in time.
+
+## The model
+
+Within the behavioral 2-plane, assume the latent state rotates at a
+time-varying angular rate:
+
+$$\dot{x}(t) = \omega(t)\, J\, x(t), \qquad J = \begin{pmatrix} 0 & -1 \\ 1 & 0 \end{pmatrix}$$
+
+Equivalently, working in phase coordinates $x = (\cos\phi, \sin\phi)$:
+
+$$\dot\phi(t) = \omega(t), \qquad \log\omega(t) \sim \mathcal{GP}(\mu, k_\theta)$$
+
+The log-parameterization keeps $\omega > 0$ and makes smoothness multiplicative
+— the natural scale for frequency.
+
+## Two-step estimator
+
+1. Project neural activity into the 2-plane (via PLS or PCA).
+2. Recover phase: `phi_hat = np.unwrap(np.arctan2(score_2, score_1))`.
+3. Differentiate numerically: `omega_hat = np.gradient(phi_hat, dt)`.
+4. Fit a GP (Matérn-3/2) to `log(omega_hat)` to get a smooth posterior.
+
+This is the quick version — the noise model on the derivative is wrong, so the
+uncertainty bands are indicative rather than calibrated. The principled
+version is variational inference on $\phi(t)$ with a GP prior on $\log\omega$.
+
+## The fixed-plane check
+
+If the rotation plane is genuinely fixed and only $\omega$ varies, then re-
+estimating the top-2 PC plane in sliding time windows should return the same
+plane regardless of the local frequency. Quantified via principal subspace
+angles between each window's local plane and the global plane.
+
+On this synthetic dataset: **mean principal angles of 1.4° and 2.2°, max
+4.6°**, across 36 two-second windows spanning $\omega \in [2, 9]$ rad/s. The
+only systematic deviation is a modest increase in $\theta_2$ in the slowest
+windows, where fewer oscillation cycles fall within the 2-s estimation window
+— a finite-sample effect, not a plane rotation.
+
+![tvjPCA+GP](figs/fig5_tvjpca_gp.png)
+
+*Top: scores in the 2-plane — FM structure visible as stretching around t≈15s.
+Middle: GP posterior on $\omega(t)$ tracks the true FM profile (r = 0.99).
+Row 3: fast and slow regimes trace the same circle in the rotation plane.
+Bottom: principal subspace angles stay below 5° everywhere, confirming a
+fixed rotation plane.*
+
+## Running
+
+```bash
+python tvjpca_demo.py
+```
+
+Dependencies: `numpy`, `matplotlib`, `scikit-learn`.
